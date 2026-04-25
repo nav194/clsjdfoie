@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>VERITAS - AI Detection</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+.mono{font-family:'Space Mono',monospace}
+</style>
+</head>
+<body class="bg-[#0b0c0e] text-white min-h-screen p-6">
+<div class="max-w-6xl mx-auto">
+  <div class="mb-6 pb-6 border-b border-gray-800 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg border-2 border-cyan-500 bg-cyan-500/10 flex items-center justify-center">🎯</div>
+      <div><h1 class="mono text-xl font-bold">VERITAS</h1><p class="mono text-xs text-gray-500">AI DETECTION</p></div>
+    </div>
+  </div>
+
+  <div id="keyBanner" class="rounded-xl p-4 border border-gray-800 bg-gray-900 mb-6">
+    <div class="flex items-center gap-3 flex-wrap">
+      <div id="keyIcon" class="w-8 h-8 rounded-full border-2 border-gray-700 flex items-center justify-center">🔑</div>
+      <span id="keyLabel" class="mono text-xs text-gray-400">API KEY</span>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." class="flex-1 min-w-[200px] bg-gray-800 border border-gray-700 rounded px-3 py-2 mono text-xs outline-none focus:border-cyan-500"/>
+      <button onclick="app.saveKey()" class="px-4 py-2 mono text-xs border border-gray-700 hover:border-cyan-500 rounded">SAVE</button>
+      <button onclick="app.testKey()" class="px-4 py-2 mono text-xs border border-gray-700 hover:border-cyan-500 rounded">TEST</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div class="flex justify-between mb-3"><span class="mono text-xs text-cyan-500">📷 PHOTOS (<span id="photoCount">0</span>)</span></div>
+      <div id="photoGrid" class="grid grid-cols-4 gap-2 mb-3"></div>
+      <label class="border-2 border-dashed border-gray-800 rounded p-3 text-center cursor-pointer hover:border-cyan-500 block">
+        <input type="file" multiple accept="image/*" onchange="app.addPhotos(this.files)" class="hidden"/>
+        <span class="mono text-xs text-gray-500">+ Add Photos</span>
+      </label>
+    </div>
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div class="flex justify-between mb-3"><span class="mono text-xs text-purple-400">🎵 AUDIO (<span id="audioCount">0</span>)</span></div>
+      <div id="audioGrid" class="space-y-2 mb-3"></div>
+      <label class="border-2 border-dashed border-gray-800 rounded p-3 text-center cursor-pointer hover:border-purple-400 block">
+        <input type="file" multiple accept="audio/*" onchange="app.addAudios(this.files)" class="hidden"/>
+        <span class="mono text-xs text-gray-500">+ Add Audio</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="flex border border-gray-800 rounded-lg overflow-hidden w-fit mb-4">
+    <button onclick="app.switchTab('img')" id="tabImg" class="mono text-xs px-6 py-2 bg-gray-800 text-cyan-500">IMAGE</button>
+    <button onclick="app.switchTab('aud')" id="tabAud" class="mono text-xs px-6 py-2 border-l border-gray-800 bg-gray-900 text-gray-500">AUDIO</button>
+  </div>
+
+  <div id="paneImg" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <label class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden block min-h-[320px] relative cursor-pointer">
+        <input type="file" accept="image/*" onchange="app.loadImage(this.files[0])" class="hidden"/>
+        <img id="imgPreview" class="w-full h-full object-contain hidden"/>
+        <div id="imgPlaceholder" class="flex items-center justify-center h-[320px] text-gray-600 mono text-xs">DROP IMAGE</div>
+        <div id="imgScanning" class="absolute inset-0 bg-black/90 hidden items-center justify-center flex-col gap-3">
+          <div class="w-12 h-12 border-2 border-gray-800 border-t-cyan-500 rounded-full animate-spin"></div>
+          <div class="mono text-xs text-cyan-500">Analyzing...</div>
+        </div>
+      </label>
+      <button onclick="app.scanImage()" id="imgScanBtn" disabled class="w-full mt-3 bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-800 disabled:text-gray-600 text-black mono text-xs py-3 rounded font-bold">SCAN</button>
+    </div>
+    <div id="imgResult" class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex items-center justify-center text-gray-600 mono text-xs">AWAITING SCAN</div>
+  </div>
+
+  <div id="paneAud" class="hidden grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <label class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden block min-h-[320px] p-8 relative cursor-pointer">
+        <input type="file" accept="audio/*" onchange="app.loadAudio(this.files[0])" class="hidden"/>
+        <div id="audPreview" class="hidden flex flex-col items-center justify-center h-full">
+          <div class="mono text-xs text-purple-400 mb-4" id="audName"></div>
+          <audio id="audPlayer" controls class="w-full"></audio>
+        </div>
+        <div id="audPlaceholder" class="flex items-center justify-center h-full text-gray-600 mono text-xs">DROP AUDIO</div>
+        <div id="audScanning" class="absolute inset-0 bg-black/90 hidden items-center justify-center flex-col gap-3">
+          <div class="w-12 h-12 border-2 border-gray-800 border-t-purple-400 rounded-full animate-spin"></div>
+          <div class="mono text-xs text-purple-400">Analyzing...</div>
+        </div>
+      </label>
+      <button onclick="app.scanAudio()" id="audScanBtn" disabled class="w-full mt-3 bg-purple-400 hover:bg-purple-500 disabled:bg-gray-800 disabled:text-gray-600 text-black mono text-xs py-3 rounded font-bold">ANALYZE</button>
+    </div>
+    <div id="audResult" class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex items-center justify-center text-gray-600 mono text-xs">AWAITING ANALYSIS</div>
+  </div>
+</div>
+
+<script>
+const app = {
+  apiKey: localStorage.getItem('veritas_key') || '',
+  refPhotos: [],
+  refAudios: [],
+  imgFile: null,
+  audFile: null,
+
+  init() {
+    if (this.apiKey) {
+      document.getElementById('apiKeyInput').value = this.apiKey;
+      this.setKeyState('connected');
+    }
+  },
+
+  setKeyState(state, msg) {
+    const banner = document.getElementById('keyBanner');
+    const icon = document.getElementById('keyIcon');
+    const label = document.getElementById('keyLabel');
+    
+    if (state === 'connected') {
+      banner.className = 'rounded-xl p-4 border border-cyan-500 bg-cyan-500/5 mb-6';
+      icon.className = 'w-8 h-8 rounded-full border-2 border-cyan-500 bg-cyan-500/10 flex items-center justify-center';
+      icon.textContent = '✓';
+      label.textContent = 'CONNECTED';
+      label.className = 'mono text-xs text-cyan-500';
+    } else if (state === 'error') {
+      banner.className = 'rounded-xl p-4 border border-red-500 bg-red-500/5 mb-6';
+      icon.className = 'w-8 h-8 rounded-full border-2 border-red-500 bg-red-500/10 flex items-center justify-center';
+      icon.textContent = '✕';
+      label.textContent = msg || 'ERROR';
+      label.className = 'mono text-xs text-red-500';
+    } else {
+      banner.className = 'rounded-xl p-4 border border-gray-800 bg-gray-900 mb-6';
+      icon.className = 'w-8 h-8 rounded-full border-2 border-gray-700 flex items-center justify-center';
+      icon.textContent = '🔑';
+      label.textContent = 'API KEY';
+      label.className = 'mono text-xs text-gray-400';
+    }
+  },
+
+  saveKey() {
+    this.apiKey = document.getElementById('apiKeyInput').value.trim();
+    if (!this.apiKey.startsWith('sk-ant-')) {
+      this.setKeyState('error', 'INVALID KEY');
+      return;
+    }
+    localStorage.setItem('veritas_key', this.apiKey);
+    this.setKeyState('connected');
+  },
+
+  async testKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (!key) {
+      this.setKeyState('error', 'ENTER KEY');
+      return;
+    }
+    try {
+      const res = await fetch('/api/claude', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey: key,
+          body: {
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 5,
+            messages: [{ role: 'user', content: 'hi' }]
+          }
+        })
+      });
+      if (res.ok) {
+        this.apiKey = key;
+        localStorage.setItem('veritas_key', key);
+        this.setKeyState('connected');
+      } else {
+        this.setKeyState('error', 'INVALID KEY');
+      }
+    } catch (e) {
+      this.setKeyState('error', 'NETWORK ERROR');
+    }
+  },
+
+  addPhotos(files) {
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        this.refPhotos.push({ name: file.name, data: e.target.result });
+        this.renderPhotos();
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  renderPhotos() {
+    document.getElementById('photoCount').textContent = this.refPhotos.length;
+    document.getElementById('photoGrid').innerHTML = this.refPhotos.map((p, i) => `
+      <div class="aspect-square rounded border border-gray-800 group relative overflow-hidden">
+        <img src="${p.data}" class="w-full h-full object-cover"/>
+        <button onclick="app.removePhoto(${i})" class="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full text-white text-xs hidden group-hover:flex items-center justify-center">✕</button>
+      </div>
+    `).join('');
+  },
+
+  removePhoto(i) {
+    this.refPhotos.splice(i, 1);
+    this.renderPhotos();
+  },
+
+  addAudios(files) {
+    Array.from(files).forEach(file => {
+      const ext = file.name.split('.').pop().toUpperCase();
+      const sizeMB = (file.size / 1048576).toFixed(2);
+      this.refAudios.push({ name: file.name, ext, sizeMB });
+      this.renderAudios();
+    });
+  },
+
+  renderAudios() {
+    document.getElementById('audioCount').textContent = this.refAudios.length;
+    document.getElementById('audioGrid').innerHTML = this.refAudios.map((a, i) => `
+      <div class="bg-gray-800 rounded p-2 flex items-center gap-2">
+        <div class="w-6 h-6 rounded bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-xs flex-shrink-0">♫</div>
+        <div class="flex-1 min-w-0 mono text-[10px] truncate">${a.name}</div>
+        <button onclick="app.removeAudio(${i})" class="text-gray-500 hover:text-red-500 text-xs">✕</button>
+      </div>
+    `).join('');
+  },
+
+  removeAudio(i) {
+    this.refAudios.splice(i, 1);
+    this.renderAudios();
+  },
+
+  switchTab(tab) {
+    if (tab === 'img') {
+      document.getElementById('tabImg').className = 'mono text-xs px-6 py-2 bg-gray-800 text-cyan-500';
+      document.getElementById('tabAud').className = 'mono text-xs px-6 py-2 border-l border-gray-800 bg-gray-900 text-gray-500';
+      document.getElementById('paneImg').className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      document.getElementById('paneAud').className = 'hidden';
+    } else {
+      document.getElementById('tabAud').className = 'mono text-xs px-6 py-2 border-l border-gray-800 bg-gray-800 text-cyan-500';
+      document.getElementById('tabImg').className = 'mono text-xs px-6 py-2 bg-gray-900 text-gray-500';
+      document.getElementById('paneAud').className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      document.getElementById('paneImg').className = 'hidden';
+    }
+  },
+
+  loadImage(file) {
+    if (!file) return;
+    this.imgFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('imgPreview').src = e.target.result;
+      document.getElementById('imgPreview').classList.remove('hidden');
+      document.getElementById('imgPlaceholder').classList.add('hidden');
+      document.getElementById('imgScanBtn').disabled = false;
+    };
+    reader.readAsDataURL(file);
+  },
+
+  loadAudio(file) {
+    if (!file) return;
+    this.audFile = file;
+    document.getElementById('audName').textContent = file.name;
+    document.getElementById('audPlayer').src = URL.createObjectURL(file);
+    document.getElementById('audPreview').classList.remove('hidden');
+    document.getElementById('audPlaceholder').classList.add('hidden');
+    document.getElementById('audScanBtn').disabled = false;
+  },
+
+  async scanImage() {
+    if (!this.apiKey || !this.imgFile) return;
+    
+    document.getElementById('imgScanning').classList.remove('hidden');
+    document.getElementById('imgScanning').classList.add('flex');
+    
+    const reader = new FileReader();
+    reader.onload = async e => {
+      const dataUrl = e.target.result;
+      const b64 = dataUrl.split(',')[1];
+      
+      let mediaType = 'image/jpeg';
+      if (dataUrl.startsWith('data:image/png')) mediaType = 'image/png';
+      else if (dataUrl.startsWith('data:image/webp')) mediaType = 'image/webp';
+      else if (dataUrl.startsWith('data:image/gif')) mediaType = 'image/gif';
+      
+      const refs = this.refPhotos.slice(0, 4);
+      
+      const content = [
+        { type: 'text', text: 'You analyze images for AI generation. Reply ONLY with this exact JSON format, no markdown, no explanation:\n{"verdict":"AI GENERATED","confidence":85,"flags":["weird hands","unnatural lighting"],"checks":["realistic skin texture"]}\n\nNow analyze this image:' },
+        ...refs.map(p => {
+          const refData = p.data;
+          let refType = 'image/jpeg';
+          if (refData.startsWith('data:image/png')) refType = 'image/png';
+          else if (refData.startsWith('data:image/webp')) refType = 'image/webp';
+          else if (refData.startsWith('data:image/gif')) refType = 'image/gif';
+          return { type: 'image', source: { type: 'base64', media_type: refType, data: refData.split(',')[1] } };
+        }),
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data: b64 } }
+      ];
+      
+      try {
+        const res = await fetch('/api/claude', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            apiKey: this.apiKey,
+            body: {
+              model: 'claude-sonnet-4-20250514',
+              max_tokens: 300,
+              messages: [{ role: 'user', content }]
+            }
+          })
+        });
+        
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'API request failed');
+        }
+        
+        const data = await res.json();
+        const txt = data.content.map(b => b.text || '').join('');
+        const result = JSON.parse(txt.replace(/```json|```/g, '').trim());
+        
+        this.showResult('img', result);
+      } catch (err) {
+        this.showResult('img', { error: err.message });
+      }
+      
+      document.getElementById('imgScanning').classList.add('hidden');
+      document.getElementById('imgScanning').classList.remove('flex');
+    };
+    reader.readAsDataURL(this.imgFile);
+  },
+
+  async scanAudio() {
+    if (!this.apiKey || !this.audFile) return;
+    
+    document.getElementById('audScanning').classList.remove('hidden');
+    document.getElementById('audScanning').classList.add('flex');
+    
+    try {
+      const res = await fetch('/api/claude', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey: this.apiKey,
+          body: {
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 300,
+            messages: [{ role: 'user', content: `Analyze this audio file for AI generation. File: ${this.audFile.name}\n\nReply ONLY with this exact JSON format:\n{"verdict":"REAL","confidence":75,"flags":[],"checks":["natural metadata"]}\n\nNo markdown, no explanation.` }]
+          }
+        })
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'API request failed');
+      }
+      
+      const data = await res.json();
+      const txt = data.content.map(b => b.text || '').join('');
+      const result = JSON.parse(txt.replace(/```json|```/g, '').trim());
+      
+      this.showResult('aud', result);
+    } catch (err) {
+      this.showResult('aud', { error: err.message });
+    }
+    
+    document.getElementById('audScanning').classList.add('hidden');
+    document.getElementById('audScanning').classList.remove('flex');
+  },
+
+  showResult(type, result) {
+    const el = document.getElementById(type + 'Result');
+    
+    if (result.error) {
+      el.innerHTML = `<div class="bg-red-500/10 border border-red-500 rounded p-4 mono text-xs text-red-500">ERROR: ${result.error}</div>`;
+      return;
+    }
+    
+    const isAI = result.verdict.includes('AI');
+    const color = isAI ? 'red' : 'green';
+    
+    el.innerHTML = `
+      <div class="space-y-4">
+        <div class="text-center py-4 rounded mono text-sm font-bold bg-${color}-500/10 border border-${color}-500 text-${color}-500">${result.verdict}</div>
+        <div>
+          <div class="flex justify-between mono text-[10px] text-gray-500 mb-1">
+            <span>CONFIDENCE</span><span class="text-white">${result.confidence}%</span>
+          </div>
+          <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+            <div class="h-full bg-${color}-500" style="width:${result.confidence}%"></div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          ${(result.flags || []).map(f => `<div class="bg-gray-800 border-l-2 border-red-500 rounded p-2 text-xs">▲ ${f}</div>`).join('')}
+          ${(result.checks || []).map(c => `<div class="bg-gray-800 border-l-2 border-green-500 rounded p-2 text-xs">✓ ${c}</div>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+};
+
+app.init();
+</script>
+</body>
+</html>
